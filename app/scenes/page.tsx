@@ -15,7 +15,10 @@ export default async function Scenes({ searchParams }: { searchParams: Promise<{
     .eq("is_active", true)
     .order("sort_order");
 
-  const { data: aliases } = await supabase.from("scene_node_labels").select("scene_node_id,label").eq("user_id", user.id);\n  const aliasMap = new Map((aliases || []).map((item) => [item.scene_node_id, item.label]));\n\n  const params = await searchParams;
+  const { data: aliases } = await supabase.from("scene_node_labels").select("scene_node_id,label").eq("user_id", user.id);
+  const aliasMap = new Map((aliases || []).map((item) => [item.scene_node_id, item.label]));
+
+  const params = await searchParams;
   const scenes = (rows || []).map(({ id, label, domain, parent_id, sort_order, owner_id }) => ({
     id, label, display_label: aliasMap.get(id) || label, domain, parent_id, sort_order, owner_id
   }));
