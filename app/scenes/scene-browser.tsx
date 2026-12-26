@@ -87,7 +87,8 @@ export default function SceneBrowser({ rows }: { rows: SceneRow[] }) {
     const bi = timelineOrder.indexOf(b.label);
     return (ai < 0 ? 999 : ai) - (bi < 0 ? 999 : bi) || a.sort_order - b.sort_order;
   }), [roots]);
-  const allNodeIds = useMemo(() => {\n    const ids: string[] = [];\n    const visit = (nodes: SceneNode[]) => nodes.forEach((n) => { ids.push(n.id); visit(n.children); });\n    visit(roots);\n    return ids;\n  }, [roots]);\n  const allExpanded = allNodeIds.length > 0 && allNodeIds.every((id) => expanded.has(id));
+  const allNodeIds = useMemo(() => {
+    const ids: string[] = [];\n    const visit = (nodes: SceneNode[]) => nodes.forEach((n) => { ids.push(n.id); visit(n.children); });\n    visit(roots);\n    return ids;\n  }, [roots]);\n  const allExpanded = allNodeIds.length > 0 && allNodeIds.every((id) => expanded.has(id));
   const toggle = (id: string) => setExpanded((old) => {
     const next = new Set(old);
     if (next.has(id)) next.delete(id); else next.add(id);
