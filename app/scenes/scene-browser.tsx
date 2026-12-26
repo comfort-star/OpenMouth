@@ -174,7 +174,6 @@ export default function SceneBrowser({ rows, profiles, profileId, profileName, p
           <span className="timeline-stop-path">{pathFor(scene!.id)}</span>
         </button>)}
       </div> : <div className="route-empty">这条路线还没有安排场景。可以从下面的场景库添加，或复制另一条路线。</div>}
-      {profileOwnerId === profileId && null}
       {profileOwnerId !== null && <div className="route-editor">
         <div className="route-editor-heading"><div><strong>路线场景安排</strong><span>可调整时间和顺序，不会改变场景库内容</span></div><button type="button" className="primary-soft" onClick={() => setAddingScene(!addingScene)}>＋ 添加场景</button></div>
         {addingScene && <form action={addRouteItem} className="route-add-form">
@@ -187,7 +186,7 @@ export default function SceneBrowser({ rows, profiles, profileId, profileName, p
         </form>}
         {routeRows.map(({item,scene},index) => <div className="route-edit-row" key={item.id}>
           <div className="route-edit-main"><span className="route-order">{index+1}</span><div><strong>{scene!.display_label}</strong><small>{pathFor(scene!.id)}</small></div></div>
-          <form action={updateRouteTime} className="route-time-form"><input type="hidden" name="id" value={item.id}/><input type="hidden" name="profile_id" value={profileId}/><input name="time_label" aria-label="路线时间" defaultValue={item.time_label || ""} placeholder="时间"/></form>
+          <form action={updateRouteTime} className="route-time-form"><input type="hidden" name="id" value={item.id}/><input type="hidden" name="profile_id" value={profileId}/><input name="time_label" aria-label="路线时间" defaultValue={item.time_label || ""} placeholder="时间"/><button className="save-time-button">保存</button></form>
           <div className="route-item-actions">
             <form action={reorderRouteItem}><input type="hidden" name="id" value={item.id}/><input type="hidden" name="profile_id" value={profileId}/><input type="hidden" name="direction" value="up"/><button className="icon-action" aria-label="上移">↑</button></form>
             <form action={reorderRouteItem}><input type="hidden" name="id" value={item.id}/><input type="hidden" name="profile_id" value={profileId}/><input type="hidden" name="direction" value="down"/><button className="icon-action" aria-label="下移">↓</button></form>
