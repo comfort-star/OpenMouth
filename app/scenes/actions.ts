@@ -46,7 +46,7 @@ export async function renameScene(formData: FormData) {
   const id = String(formData.get("id") || "");
   const label = String(formData.get("label") || "").trim();
   if (!id || !label || label.length > 60) back("请填写有效的场景名称。");
-  const { error } = await supabase.from("scene_nodes").update({ label }).eq("id", id).eq("owner_id", user.id);
+  const { error } = await supabase.from("scene_node_labels").upsert({ user_id: user.id, scene_node_id: id, label, updated_at: new Date().toISOString() }, { onConflict: "user_id,scene_node_id" });
   if (error) back(`修改失败：${error.message}`);
   revalidatePath("/scenes");
   revalidatePath("/capture");
