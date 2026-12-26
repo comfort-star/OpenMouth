@@ -204,19 +204,21 @@ export async function reorderRouteItem(formData: FormData) {
   const id = String(formData.get("id") || "");
   const direction = String(formData.get("direction") || "");
   const profileId = String(formData.get("profile_id") || "");
-  const { data: items } = await supabase.from("scene_profile_items").select("id,sort_order")
-    .eq("profile_id", profileId).order("sort_order");
+  const { data: items, error: readError } = await supabase.from("scene_profile_items")
+    .select("id,sort_order").eq("profile_id", profileId).eq("owner_id", user.id).order("sort_order");
+  if (readError) back(`读取路线顺序失败：${readError.message}`);
   const list = items || [];
   const index = list.findIndex(x => x.id === id);
+  if (index < 0) back("路线节点不存在或无权调整。");
   const other = list[index + (direction === "up" ? -1 : 1)];
-  if (index < 0) back("路线节点不存在。");
   if (other) {
     const now = new Date().toISOString();
-    const { error } = await supabase.from("scene_profile_items").upsert([
-      { id, profile_id: profileId, owner_id: user.id, scene_node_id: (await supabase.from("scene_profile_items").select("scene_node_id").eq("id", id).single()).data?.scene_node_id, sort_order: other.sort_order },
-      { id: other.id, profile_id: profileId, owner_id: user.id, scene_node_id: (await supabase.from("scene_profile_items").select("scene_node_id").eq("id", other.id).single()).data?.scene_node_id, sort_order: list[index].sort_order }
-    ], { onConflict: "id" });
-    if (error) back(`调整路线顺序失败：${error.message}`);
+    const first = await supabase.from("scene_profile_items").update({ sort_order: other.sort_order })
+      .eq("id", id).eq("owner_id", user.id);
+    if (first.error) back(`调整路线顺序失败：${first.error.message}`);
+    const second = await supabase.from("scene_profile_items").update({ sort_order: list[index].sort_order })
+      .eq("id", other.id).eq("owner_id", user.id);
+    if (second.error) back(`调整路线顺序失败：${second.error.message}`);
   }
   revalidatePath("/scenes");
   redirect(`/scenes?profile=${profileId}`);
