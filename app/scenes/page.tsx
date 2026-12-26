@@ -22,11 +22,19 @@ export default async function Scenes({ searchParams }: { searchParams: Promise<{
     .select("id,label,domain,parent_id,sort_order,owner_id,profile_id")
     .eq("profile_id", selectedProfile.id).or(`owner_id.is.null,owner_id.eq.${user.id}`)
     .eq("is_active", true).order("sort_order");
-  const { data: layouts } = await supabase.from("scene_node_layout").select("scene_node_id,parent_id,sort_order").eq("user_id", user.id);
+  const { data: layouts } = await supabase.from("scene_node_layout").select("scene_node_id,parent_id,sort_order,is_hidden").eq("user_id", user.id);
   const layoutMap = new Map((layouts || []).map(x => [x.scene_node_id, x]));
+  const hiddenIds = new Set((layouts || []).filter(x => x.is_hidden).map(x => x.scene_node_id));
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const row of rows || []) {
+      if (row.parent_id && hiddenIds.has(row.parent_id) && !hiddenIds.has(row.id)) { hiddenIds.add(row.id); changed = true; }
+    }
+  }
   const { data: aliases } = await supabase.from("scene_node_labels").select("scene_node_id,label").eq("user_id", user.id);
   const aliasMap = new Map((aliases || []).map(x => [x.scene_node_id, x.label]));
-  const scenes = (rows || []).map(({ id, label, domain, parent_id, sort_order, owner_id, profile_id }) => {
+  const scenes = (rows || []).filter(row => !hiddenIds.has(row.id)).map(({ id, label, domain, parent_id, sort_order, owner_id, profile_id }) => {
     const layout = layoutMap.get(id);
     return { id, label, display_label: aliasMap.get(id) || label, domain,
       parent_id: layout ? layout.parent_id : parent_id,
