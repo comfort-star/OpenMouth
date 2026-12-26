@@ -41,3 +41,20 @@ a{color:var(--green)}.shell{max-width:1120px;margin:0 auto;padding:28px 20px 60p
 .today-chip{display:inline-flex;align-items:center;gap:7px;padding:6px 10px;background:var(--mint);color:var(--green);border-radius:99px;font-size:12px}
 .today-chip button{padding:0;background:transparent;color:var(--green);font-size:16px;line-height:1}
 @media(max-width:600px){.timeline-axis-item{min-width:98px}.rename-root-form input{width:95px}.scene-heading{align-items:flex-start}}
+
+/* Bilingual scene phrase detail */
+.scene-detail-hero{background:#e9f0e9;border-radius:20px;padding:25px 28px;margin-bottom:16px}
+.scene-detail-hero .path{font-size:12px;color:#64766a}
+.scene-detail-hero h1{font-size:27px;margin:7px 0}
+.scene-detail-hero p{color:#5d6c63;margin:0 0 16px}
+.button-link{display:inline-flex;align-items:center;text-decoration:none;background:var(--green);color:#fff;border-radius:10px;padding:9px 14px;font-weight:650}
+.scene-count{font-size:12px;color:#5d6c63}
+.sentence-list{display:grid;gap:12px}
+.sentence-card{border:1px solid var(--line);border-radius:14px;padding:16px;background:#fff}
+.sentence-card-top{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}
+.sentence-number{font-size:11px;font-weight:750;color:var(--green);letter-spacing:.04em}
+.sentence-english{font-size:20px;font-weight:700;line-height:1.4;margin:13px 0 6px;color:#24352c}
+.sentence-chinese{font-size:14px;color:#66746b}
+.sentence-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:14px}
+.speak-button{background:var(--mint);color:var(--green);padding:8px 12px;font-size:12px}
+@media(max-width:600px){.scene-detail-hero{padding:20px}.scene-detail-hero h1{font-size:23px}.sentence-english{font-size:18px}}
