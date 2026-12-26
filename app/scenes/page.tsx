@@ -45,7 +45,7 @@ export default async function Scenes({ searchParams }: { searchParams: Promise<{
       sort_order: layout ? layout.sort_order : row.sort_order };
   });
   let dailyRoute: { id: string; activity_date: string; name: string; source_profile_id: string | null; items: { id: string; scene_node_id: string | null; scene_label_snapshot: string; time_label: string | null; sort_order: number }[] } | null = null;
-  if (params.day && /^\\d{4}-\\d{2}-\\d{2}$/.test(params.day)) {
+  if (params.day && /^\d{4}-\d{2}-\d{2}$/.test(params.day)) {
     const { data: dayRoute } = await supabase.from("daily_scene_routes")
       .select("id,activity_date,name,source_profile_id").eq("owner_id", user.id)
       .eq("activity_date", params.day).maybeSingle();
