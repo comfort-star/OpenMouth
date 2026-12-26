@@ -234,3 +234,116 @@ export async function updateRouteTime(formData: FormData) {
   revalidatePath("/scenes");
   redirect(`/scenes?profile=${profileId}`);
 }
+
+
+export async function createDailyRoute(formData: FormData) {
+  const { supabase, user } = await getUserAndClient();
+  const profileId = String(formData.get("profile_id") || "");
+  const activityDate = String(formData.get("activity_date") || "");
+  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(activityDate)) back("请选择有效日期。");
+  const { data: existing } = await supabase.from("daily_scene_routes").select("id")
+    .eq("owner_id", user.id).eq("activity_date", activityDate).maybeSingle();
+  if (existing) redirect(`/scenes?profile=${profileId}&day=${activityDate}&message=${encodeURIComponent("这一天已经有独立路线，可以继续编辑。")}`);
+  const { data: profile } = await supabase.from("scene_profiles").select("id,name")
+    .eq("id", profileId).maybeSingle();
+  if (!profile) back("找不到要使用的路线模板。");
+  const { data: sourceItems, error: sourceError } = await supabase.from("scene_profile_items")
+    .select("scene_node_id,time_label,sort_order").eq("profile_id", profileId).order("sort_order");
+  if (sourceError) back(`读取路线模板失败：${sourceError.message}`);
+  const { data: route, error } = await supabase.from("daily_scene_routes").insert({
+    owner_id: user.id, activity_date: activityDate, source_profile_id: profileId, name: profile.name
+  }).select("id").single();
+  if (error || !route) back(`创建当天路线失败：${error?.message || "未知错误"}`);
+  const ids = (sourceItems || []).map(x => x.scene_node_id);
+  if (ids.length) {
+    const { data: scenes } = await supabase.from("scene_nodes").select("id,label").in("id", ids);
+    const labels = new Map((scenes || []).map(x => [x.id, x.label]));
+    const items = (sourceItems || []).filter(x => labels.has(x.scene_node_id)).map(x => ({
+      daily_route_id: route.id, scene_node_id: x.scene_node_id,
+      scene_label_snapshot: labels.get(x.scene_node_id) || "生活场景",
+      time_label: x.time_label, sort_order: x.sort_order
+    }));
+    if (items.length) {
+      const { error: itemError } = await supabase.from("daily_scene_route_items").insert(items);
+      if (itemError) back(`当天路线已创建，但复制场景失败：${itemError.message}`);
+    }
+  }
+  revalidatePath("/scenes");
+  redirect(`/scenes?profile=${profileId}&day=${activityDate}&message=${encodeURIComponent("当天路线已从模板复制，可以独立调整。")}`);
+}
+
+export async function addDailyRouteItem(formData: FormData) {
+  const { supabase, user } = await getUserAndClient();
+  const dailyRouteId = String(formData.get("daily_route_id") || "");
+  const sceneNodeId = String(formData.get("scene_node_id") || "");
+  const timeLabel = String(formData.get("time_label") || "").trim();
+  const [{ data: route }, { data: scene }] = await Promise.all([
+    supabase.from("daily_scene_routes").select("id,activity_date,source_profile_id").eq("id", dailyRouteId).eq("owner_id", user.id).maybeSingle(),
+    supabase.from("scene_nodes").select("id,label,owner_id,is_active").eq("id", sceneNodeId).eq("is_active", true).maybeSingle()
+  ]);
+  if (!route || !scene || (scene.owner_id !== null && scene.owner_id !== user.id)) back("当天路线或所选场景不存在。");
+  const { data: last } = await supabase.from("daily_scene_route_items").select("sort_order")
+    .eq("daily_route_id", dailyRouteId).order("sort_order", { ascending: false }).limit(1).maybeSingle();
+  const { error } = await supabase.from("daily_scene_route_items").insert({
+    daily_route_id: dailyRouteId, scene_node_id: scene.id, scene_label_snapshot: scene.label,
+    time_label: timeLabel || null, sort_order: (last?.sort_order ?? 0) + 10
+  });
+  if (error) back(`添加当天场景失败：${error.message}`);
+  revalidatePath("/scenes");
+  redirect(`/scenes?profile=${route.source_profile_id || ""}&day=${route.activity_date}`);
+}
+
+export async function updateDailyRouteTime(formData: FormData) {
+  const { supabase, user } = await getUserAndClient();
+  const id = String(formData.get("id") || "");
+  const dailyRouteId = String(formData.get("daily_route_id") || "");
+  const { data: route } = await supabase.from("daily_scene_routes").select("activity_date,source_profile_id")
+    .eq("id", dailyRouteId).eq("owner_id", user.id).maybeSingle();
+  if (!route) back("当天路线不存在。");
+  const timeLabel = String(formData.get("time_label") || "").trim();
+  const { error } = await supabase.from("daily_scene_route_items").update({ time_label: timeLabel || null })
+    .eq("id", id).eq("daily_route_id", dailyRouteId);
+  if (error) back(`更新时间失败：${error.message}`);
+  revalidatePath("/scenes");
+  redirect(`/scenes?profile=${route.source_profile_id || ""}&day=${route.activity_date}`);
+}
+
+export async function reorderDailyRouteItem(formData: FormData) {
+  const { supabase, user } = await getUserAndClient();
+  const id = String(formData.get("id") || "");
+  const dailyRouteId = String(formData.get("daily_route_id") || "");
+  const direction = String(formData.get("direction") || "");
+  const { data: route } = await supabase.from("daily_scene_routes").select("activity_date,source_profile_id")
+    .eq("id", dailyRouteId).eq("owner_id", user.id).maybeSingle();
+  if (!route) back("当天路线不存在。");
+  const { data: items } = await supabase.from("daily_scene_route_items").select("id,sort_order")
+    .eq("daily_route_id", dailyRouteId).order("sort_order");
+  const list = items || [];
+  const index = list.findIndex(x => x.id === id);
+  if (index < 0) back("当天路线节点不存在。");
+  const other = list[index + (direction === "up" ? -1 : 1)];
+  if (other) {
+    const first = await supabase.from("daily_scene_route_items").update({ sort_order: other.sort_order })
+      .eq("id", id).eq("daily_route_id", dailyRouteId);
+    if (first.error) back(`调整顺序失败：${first.error.message}`);
+    const second = await supabase.from("daily_scene_route_items").update({ sort_order: list[index].sort_order })
+      .eq("id", other.id).eq("daily_route_id", dailyRouteId);
+    if (second.error) back(`调整顺序失败：${second.error.message}`);
+  }
+  revalidatePath("/scenes");
+  redirect(`/scenes?profile=${route.source_profile_id || ""}&day=${route.activity_date}`);
+}
+
+export async function removeDailyRouteItem(formData: FormData) {
+  const { supabase, user } = await getUserAndClient();
+  const id = String(formData.get("id") || "");
+  const dailyRouteId = String(formData.get("daily_route_id") || "");
+  const { data: route } = await supabase.from("daily_scene_routes").select("activity_date,source_profile_id")
+    .eq("id", dailyRouteId).eq("owner_id", user.id).maybeSingle();
+  if (!route) back("当天路线不存在。");
+  const { error } = await supabase.from("daily_scene_route_items").delete()
+    .eq("id", id).eq("daily_route_id", dailyRouteId);
+  if (error) back(`移除当天场景失败：${error.message}`);
+  revalidatePath("/scenes");
+  redirect(`/scenes?profile=${route.source_profile_id || ""}&day=${route.activity_date}`);
+}
