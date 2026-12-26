@@ -145,3 +145,21 @@ a{color:var(--green)}.shell{max-width:1120px;margin:0 auto;padding:28px 20px 60p
  .catalog-row{align-items:flex-start}
  .catalog-actions{opacity:1}
 }
+
+.daily-plan-section{background:#f8faf7;border:1px solid #e1e9e1;border-radius:20px;padding:22px;margin:0 0 16px}
+.daily-plan-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap}
+.daily-plan-heading h2{margin:3px 0 5px;font-size:21px}.daily-plan-heading p{margin:0;color:var(--muted);font-size:11px}
+.daily-create-form{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.daily-create-form input{border:1px solid var(--line);border-radius:9px;padding:9px 10px;background:white;color:var(--ink);font:inherit}
+.daily-create-form button{padding:9px 12px;font-size:11px}
+.daily-empty{padding:17px;margin-top:16px;background:#fff;border:1px dashed #d9e3d9;border-radius:12px;text-align:center;color:var(--muted);font-size:11px}
+.daily-route-banner{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:18px;padding:12px 14px;background:#e8f0e8;border-radius:12px}
+.daily-route-banner>div{display:flex;flex-direction:column;gap:2px}.daily-route-banner strong{font-size:13px;color:#315f4b}.daily-route-banner span{font-size:10px;color:#62766a}
+.daily-snapshot-pill{padding:5px 8px;background:#fff;border-radius:99px;color:#53745b!important}
+.daily-route-timeline{display:flex;gap:10px;overflow-x:auto;padding:15px 2px 8px}
+.daily-route-stop{flex:0 0 125px;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center}
+.daily-route-stop-time{font-size:10px;color:#748078;font-weight:700}
+.daily-route-stop-marker{width:27px;height:27px;border-radius:50%;display:grid;place-items:center;background:#315f4b;color:white;font-size:9px;font-weight:800;box-shadow:0 0 0 4px #e4eee5}
+.daily-route-stop-name{font-size:11px;font-weight:700;color:#33483a}
+.daily-route-editor{margin-top:12px;padding-top:14px;border-top:1px solid #e1e9e1}
+@media(max-width:700px){.daily-plan-section{padding:16px}.daily-create-form{width:100%}.daily-create-form input{flex:1;min-width:130px}.daily-create-form button{width:100%}.daily-route-banner{align-items:flex-start;flex-direction:column}}
