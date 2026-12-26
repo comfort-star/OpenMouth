@@ -98,9 +98,9 @@ function isDescendant(candidateId: string, ancestorId: string, rows: SceneRow[])
   return false;
 }
 
-export default function SceneBrowser({ rows, profiles, profileId, profileName, profileOwnerId, routeItems }: {
+export default function SceneBrowser({ rows, profiles, profileId, profileName, profileOwnerId, routeItems, dailyRoute, day }: {
   rows: SceneRow[]; profiles: Profile[]; profileId: string; profileName: string;
-  profileOwnerId: string | null; routeItems: RouteItem[];
+  profileOwnerId: string | null; routeItems: RouteItem[]; dailyRoute: DailyRoute | null; day: string;
 }) {
   const roots = useMemo(() => buildTree(rows), [rows]);
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
