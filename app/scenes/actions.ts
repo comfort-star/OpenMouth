@@ -240,7 +240,7 @@ export async function createDailyRoute(formData: FormData) {
   const { supabase, user } = await getUserAndClient();
   const profileId = String(formData.get("profile_id") || "");
   const activityDate = String(formData.get("activity_date") || "");
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(activityDate)) back("请选择有效日期。");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(activityDate)) back("请选择有效日期。");
   const { data: existing } = await supabase.from("daily_scene_routes").select("id")
     .eq("owner_id", user.id).eq("activity_date", activityDate).maybeSingle();
   if (existing) redirect(`/scenes?profile=${profileId}&day=${activityDate}&message=${encodeURIComponent("这一天已经有独立路线，可以继续编辑。")}`);
