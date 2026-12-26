@@ -22,14 +22,14 @@ export default async function SceneDetail({ params }: { params: Promise<{ id: st
   const { data: allScenes } = await supabase.from("scene_nodes").select("id,label,parent_id")
     .or(`owner_id.is.null,owner_id.eq.${user.id}`).eq("is_active", true);
   const sceneMap = new Map((allScenes || []).map(n => [n.id, n]));
+  const { data: aliases } = await supabase.from("scene_node_labels").select("scene_node_id,label").eq("user_id", user.id);
+  const aliasMap = new Map((aliases || []).map(a => [a.scene_node_id, a.label]));
   const labels: string[] = [];
   let current: {id:string;label:string;parent_id:string|null}|undefined = scene;
   const visited = new Set<string>();
   while (current && !visited.has(current.id)) {
     visited.add(current.id);
-    const { data: name } = await supabase.from("scene_node_labels").select("label")
-      .eq("user_id", user.id).eq("scene_node_id", current.id).maybeSingle();
-    labels.unshift(name?.label || current.label);
+    labels.unshift(aliasMap.get(current.id) || current.label);
     current = current.parent_id ? sceneMap.get(current.parent_id) : undefined;
   }
   const title = alias?.label || scene.label;
