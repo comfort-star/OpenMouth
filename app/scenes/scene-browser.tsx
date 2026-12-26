@@ -58,7 +58,7 @@ function SceneBranch({ node, expanded, toggle, selected, onSelect, rows, profile
           <button type="button" className="text-button" onClick={() => setAdding(!adding)}>＋ 子场景</button>
           <button type="button" className="text-button" onClick={() => setEditing(!editing)}>改名</button>
           <button type="button" className="text-button" onClick={() => setMoving(!moving)}>移动</button>
-          {node.owner_id && isLeaf && <form action={archiveScene}><input type="hidden" name="id" value={node.id}/><input type="hidden" name="profile_id" value={profileId}/><button className="text-button danger-text" type="submit">归档</button></form>}
+          {<form action={archiveScene}><input type="hidden" name="id" value={node.id}/><input type="hidden" name="profile_id" value={profileId}/><button className="text-button danger-text" type="submit">移除</button></form>}
         </div>
       </div>
       {adding && <form action={createScene} className="inline-scene-form">
@@ -143,7 +143,7 @@ export default function SceneBrowser({ rows, profiles, profileId, profileName }:
             </button>
             <div className="row">
               <OrderControls id={root.id} profileId={profileId}/>
-              <button type="button" className="text-button" onClick={() => toggle(`add:${root.id}`)}>＋ 新增目录</button>
+              <button type="button" className="text-button" onClick={() => toggle(`add:${root.id}`)}>＋ 新增目录</button>\n              <form action={archiveScene}><input type="hidden" name="id" value={root.id}/><input type="hidden" name="profile_id" value={profileId}/><button className="text-button danger-text" type="submit">移除目录</button></form>
               <form action={renameScene} className="rename-root-form">
                 <input type="hidden" name="id" value={root.id}/><input type="hidden" name="profile_id" value={profileId}/>
                 <input name="label" aria-label="修改一级目录名称" placeholder="输入新名称" required maxLength={60}/>
