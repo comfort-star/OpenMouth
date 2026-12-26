@@ -93,13 +93,13 @@ export async function reorderScene(formData: FormData) {
   const { data: allNodes } = await supabase.from("scene_nodes").select("id,parent_id,domain,sort_order")
     .eq("profile_id", profileId).eq("is_active", true)
     .or(`owner_id.is.null,owner_id.eq.${user.id}`);
-  const { data: layouts } = await supabase.from("scene_node_layout").select("scene_node_id,parent_id,sort_order")
+  const { data: layouts } = await supabase.from("scene_node_layout").select("scene_node_id,parent_id,sort_order,is_hidden")
     .eq("user_id", user.id);
   const ownLayout = layouts?.find(l => l.scene_node_id === id);
   const effectiveParent = ownLayout ? ownLayout.parent_id : node.parent_id;
   const effective = (allNodes || []).filter(x => {
     const layout = layouts?.find(l => l.scene_node_id === x.id);
-    return (layout ? layout.parent_id : x.parent_id) === effectiveParent && x.domain === node.domain;
+    return !(layout?.is_hidden) && (layout ? layout.parent_id : x.parent_id) === effectiveParent && x.domain === node.domain;
   }).map(x => {
     const layout = layouts?.find(l => l.scene_node_id === x.id);
     return {...x, order: layout?.sort_order ?? x.sort_order};
@@ -143,7 +143,7 @@ export async function moveScene(formData: FormData) {
   if (target && target.domain !== current.domain) back("目前只支持在同一生活范围内移动目录。");
   const siblings = (nodes || []).filter(n => {
     const layout = layouts?.find(l => l.scene_node_id === n.id);
-    return (layout ? layout.parent_id : n.parent_id) === targetParentId && n.id !== id;
+    return !(layout?.is_hidden) && (layout ? layout.parent_id : n.parent_id) === targetParentId && n.id !== id;
   });
   const maxOrder = Math.max(0, ...siblings.map(n => layouts?.find(l => l.scene_node_id === n.id)?.sort_order ?? n.sort_order));
   const { error } = await supabase.from("scene_node_layout").upsert({
