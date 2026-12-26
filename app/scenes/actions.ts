@@ -90,15 +90,20 @@ export async function reorderScene(formData: FormData) {
   const { data: node } = await supabase.from("scene_nodes").select("id,parent_id,domain,sort_order,profile_id,owner_id")
     .eq("id", id).eq("profile_id", profileId).eq("is_active", true).maybeSingle();
   if (!node || (node.owner_id !== null && node.owner_id !== user.id)) back("目录不存在或无权调整。");
-  let siblingsQuery = supabase.from("scene_nodes").select("id,sort_order")
-    .eq("profile_id", profileId).eq("domain", node.domain).eq("is_active", true)
+  const { data: allNodes } = await supabase.from("scene_nodes").select("id,parent_id,domain,sort_order")
+    .eq("profile_id", profileId).eq("is_active", true)
     .or(`owner_id.is.null,owner_id.eq.${user.id}`);
-  siblingsQuery = node.parent_id ? siblingsQuery.eq("parent_id", node.parent_id) : siblingsQuery.is("parent_id", null);
-  const { data: siblings } = await siblingsQuery.order("sort_order");
-  const { data: layouts } = await supabase.from("scene_node_layout").select("scene_node_id,sort_order")
+  const { data: layouts } = await supabase.from("scene_node_layout").select("scene_node_id,parent_id,sort_order")
     .eq("user_id", user.id);
-  const effective = (siblings || []).map(x => ({...x, order: layouts?.find(l => l.scene_node_id === x.id)?.sort_order ?? x.sort_order}))
-    .sort((x,y) => x.order-y.order);
+  const ownLayout = layouts?.find(l => l.scene_node_id === id);
+  const effectiveParent = ownLayout ? ownLayout.parent_id : node.parent_id;
+  const effective = (allNodes || []).filter(x => {
+    const layout = layouts?.find(l => l.scene_node_id === x.id);
+    return (layout ? layout.parent_id : x.parent_id) === effectiveParent && x.domain === node.domain;
+  }).map(x => {
+    const layout = layouts?.find(l => l.scene_node_id === x.id);
+    return {...x, order: layout?.sort_order ?? x.sort_order};
+  }).sort((x,y) => x.order-y.order);
   const index = effective.findIndex(x => x.id === id);
   const other = effective[index + (direction === "up" ? -1 : 1)];
   if (other) {
@@ -133,8 +138,13 @@ export async function moveScene(formData: FormData) {
     cursor = nodes?.find(n => n.id === cursor)?.parent_id || null;
   }
   if (target && target.domain !== current.domain) back("目前只支持在同一生活范围内移动目录。");
-  const siblings = (nodes || []).filter(n => n.parent_id === targetParentId && n.id !== id);
-  const maxOrder = Math.max(0, ...siblings.map(n => n.sort_order));
+  const { data: layouts } = await supabase.from("scene_node_layout").select("scene_node_id,parent_id,sort_order")
+    .eq("user_id", user.id);
+  const siblings = (nodes || []).filter(n => {
+    const layout = layouts?.find(l => l.scene_node_id === n.id);
+    return (layout ? layout.parent_id : n.parent_id) === targetParentId && n.id !== id;
+  });
+  const maxOrder = Math.max(0, ...siblings.map(n => layouts?.find(l => l.scene_node_id === n.id)?.sort_order ?? n.sort_order));
   const { error } = await supabase.from("scene_node_layout").upsert({
     user_id: user.id, scene_node_id: id, parent_id: targetParentId, sort_order: maxOrder + 10, updated_at: new Date().toISOString()
   }, { onConflict: "user_id,scene_node_id" });
