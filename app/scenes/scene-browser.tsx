@@ -143,7 +143,8 @@ export default function SceneBrowser({ rows, profiles, profileId, profileName }:
             </button>
             <div className="row">
               <OrderControls id={root.id} profileId={profileId}/>
-              <button type="button" className="text-button" onClick={() => toggle(`add:${root.id}`)}>＋ 新增目录</button>\n              <form action={archiveScene}><input type="hidden" name="id" value={root.id}/><input type="hidden" name="profile_id" value={profileId}/><button className="text-button danger-text" type="submit">移除目录</button></form>
+              <button type="button" className="text-button" onClick={() => toggle(`add:${root.id}`)}>＋ 新增目录</button>
+              <form action={archiveScene}><input type="hidden" name="id" value={root.id}/><input type="hidden" name="profile_id" value={profileId}/><button className="text-button danger-text" type="submit">移除目录</button></form>
               <form action={renameScene} className="rename-root-form">
                 <input type="hidden" name="id" value={root.id}/><input type="hidden" name="profile_id" value={profileId}/>
                 <input name="label" aria-label="修改一级目录名称" placeholder="输入新名称" required maxLength={60}/>
