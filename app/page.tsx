@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
-import { signOut } from "@/app/actions";
 
 export default async function Home() {
   const supabase = await createClient();
@@ -21,7 +20,7 @@ export default async function Home() {
   ]);
 
   return <main className="shell">
-    <header className="top"><div className="brand"><div className="logo">亲</div><div>亲子口语<span className="sub">RUNTIME AGENT</span></div></div><form action={signOut}><button className="secondary">退出登录</button></form></header>
+    <header className="top"><div className="brand"><div className="logo">亲</div><div>亲子口语<span className="sub">RUNTIME AGENT</span></div></div><span className="pill">免登录体验</span></header>
     <section className="hero"><small>YOUR EVERYDAY ENGLISH COMPANION</small><h1>今天，在真实场景里<br/>轻轻试着说一句。</h1><p>你的表达积累正在云端保存。先服务于家长自然开口，不把孩子变成学习任务。</p></section>
     <div className="grid"><section className="panel"><div className="muted">累计卡片</div><h1>{total ?? 0}</h1></section><section className="panel"><div className="muted">到期回访</div><h1>{due ?? 0}</h1><Link href="/review">去回访 →</Link></section></div>
     <nav className="tabs"><Link className="active" href="/">总览</Link><Link href="/capture">记录卡点</Link><Link href="/scenes">场景库</Link><Link href="/review">场景回访</Link></nav>
