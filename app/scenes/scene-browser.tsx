@@ -109,6 +109,7 @@ export default function SceneBrowser({ rows, profiles, profileId, profileName, p
   const [addingRoot, setAddingRoot] = useState(false);
   const [dailyDate, setDailyDate] = useState(day);
   const [addingDailyScene, setAddingDailyScene] = useState(false);
+  useEffect(() => { if (day) setDailyDate(day); }, [day]);
   useEffect(() => {
     if (!dailyDate) {
       const now = new Date();
@@ -224,11 +225,11 @@ export default function SceneBrowser({ rows, profiles, profileId, profileName, p
         {dailyRoute.items.length ? <div className="daily-route-timeline">
           {dailyRoute.items.map((item,index) => {
             const scene = item.scene_node_id ? nodeMap.get(item.scene_node_id) : undefined;
-            return <div className="daily-route-stop" key={item.id}>
+            return <button type="button" className="daily-route-stop" key={item.id} onClick={() => item.scene_node_id && jumpTo(item.scene_node_id)} disabled={!item.scene_node_id}>
               <div className="daily-route-stop-time">{item.time_label || "未设时间"}</div>
               <div className="daily-route-stop-marker">{String(index+1).padStart(2,"0")}</div>
               <div className="daily-route-stop-name">{scene?.display_label || item.scene_label_snapshot}</div>
-            </div>;
+            </button>;
           })}
         </div> : <div className="route-empty">当天还没有安排场景，可以从场景库添加。</div>}
         <div className="daily-route-editor">
