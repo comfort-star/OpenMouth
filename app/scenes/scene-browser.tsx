@@ -1,10 +1,11 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   createProfile, createScene, renameScene, archiveScene, reorderScene, moveScene,
-  addRouteItem, removeRouteItem, reorderRouteItem, updateRouteTime
+  addRouteItem, removeRouteItem, reorderRouteItem, updateRouteTime,
+  createDailyRoute, addDailyRouteItem, updateDailyRouteTime, reorderDailyRouteItem, removeDailyRouteItem
 } from "./actions";
 
 type SceneRow = {
@@ -14,6 +15,8 @@ type SceneRow = {
 type SceneNode = SceneRow & { children: SceneNode[] };
 type Profile = { id: string; name: string; sort_order: number; owner_id: string | null };
 type RouteItem = { id: string; scene_node_id: string; time_label: string | null; sort_order: number; owner_id: string | null };
+type DailyRoute = { id: string; activity_date: string; name: string; source_profile_id: string | null;
+  items: { id: string; scene_node_id: string | null; scene_label_snapshot: string; time_label: string | null; sort_order: number }[] };
 
 function buildTree(rows: SceneRow[]) {
   const nodes = new Map<string, SceneNode>();
@@ -104,6 +107,14 @@ export default function SceneBrowser({ rows, profiles, profileId, profileName, p
   const [addingRoute, setAddingRoute] = useState(false);
   const [addingScene, setAddingScene] = useState(false);
   const [addingRoot, setAddingRoot] = useState(false);
+  const [dailyDate, setDailyDate] = useState(day);
+  const [addingDailyScene, setAddingDailyScene] = useState(false);
+  useEffect(() => {
+    if (!dailyDate) {
+      const now = new Date();
+      setDailyDate(`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}-${String(now.getDate()).padStart(2,"0")}`);
+    }
+  }, [dailyDate]);
   const treeIds = useMemo(() => {
     const ids: string[] = [];
     const visit = (items: SceneNode[]) => items.forEach(item => { ids.push(item.id); visit(item.children); });
@@ -194,6 +205,53 @@ export default function SceneBrowser({ rows, profiles, profileId, profileName, p
           </div>
         </div>)}
       </div>}
+    </section>
+
+    <section className="daily-plan-section">
+      <div className="daily-plan-heading">
+        <div><div className="eyebrow">YOUR DAY</div><h2>每日路线</h2><p>从一条路线模板生成某一天的独立安排；当天的调整不会影响模板。</p></div>
+        <form action={createDailyRoute} className="daily-create-form">
+          <input type="hidden" name="profile_id" value={profileId}/>
+          <input type="date" name="activity_date" value={dailyDate} onChange={event => setDailyDate(event.target.value)} required/>
+          <button>按「{profileName}」生成当天路线</button>
+        </form>
+      </div>
+      {dailyRoute ? <>
+        <div className="daily-route-banner">
+          <div><strong>{dailyRoute.activity_date}</strong><span>{dailyRoute.name} · 当天独立副本</span></div>
+          <span className="daily-snapshot-pill">不会改动模板</span>
+        </div>
+        {dailyRoute.items.length ? <div className="daily-route-timeline">
+          {dailyRoute.items.map((item,index) => {
+            const scene = item.scene_node_id ? nodeMap.get(item.scene_node_id) : undefined;
+            return <div className="daily-route-stop" key={item.id}>
+              <div className="daily-route-stop-time">{item.time_label || "未设时间"}</div>
+              <div className="daily-route-stop-marker">{String(index+1).padStart(2,"0")}</div>
+              <div className="daily-route-stop-name">{scene?.display_label || item.scene_label_snapshot}</div>
+            </div>;
+          })}
+        </div> : <div className="route-empty">当天还没有安排场景，可以从场景库添加。</div>}
+        <div className="daily-route-editor">
+          <div className="route-editor-heading"><div><strong>当天安排</strong><span>可单独增删、调整顺序和时间</span></div><button type="button" className="primary-soft" onClick={() => setAddingDailyScene(!addingDailyScene)}>＋ 添加当天场景</button></div>
+          {addingDailyScene && <form action={addDailyRouteItem} className="route-add-form">
+            <input type="hidden" name="daily_route_id" value={dailyRoute.id}/>
+            <select name="scene_node_id" required defaultValue=""><option value="" disabled>选择场景库中的具体场景</option>
+              {leafRows.map(row => <option key={row.id} value={row.id}>{pathFor(row.id)}</option>)}
+            </select>
+            <input name="time_label" placeholder="时间，如 15:30"/>
+            <button>加入当天</button>
+          </form>}
+          {dailyRoute.items.map((item,index) => <div className="route-edit-row" key={item.id}>
+            <div className="route-edit-main"><span className="route-order">{index+1}</span><div><strong>{item.scene_node_id ? nodeMap.get(item.scene_node_id)?.display_label || item.scene_label_snapshot : item.scene_label_snapshot}</strong><small>当天路线独立记录</small></div></div>
+            <form action={updateDailyRouteTime} className="route-time-form"><input type="hidden" name="id" value={item.id}/><input type="hidden" name="daily_route_id" value={dailyRoute.id}/><input name="time_label" aria-label="当天场景时间" defaultValue={item.time_label || ""} placeholder="时间"/><button className="save-time-button">保存</button></form>
+            <div className="route-item-actions">
+              <form action={reorderDailyRouteItem}><input type="hidden" name="id" value={item.id}/><input type="hidden" name="daily_route_id" value={dailyRoute.id}/><input type="hidden" name="direction" value="up"/><button className="icon-action" aria-label="上移">↑</button></form>
+              <form action={reorderDailyRouteItem}><input type="hidden" name="id" value={item.id}/><input type="hidden" name="daily_route_id" value={dailyRoute.id}/><input type="hidden" name="direction" value="down"/><button className="icon-action" aria-label="下移">↓</button></form>
+              <form action={removeDailyRouteItem}><input type="hidden" name="id" value={item.id}/><input type="hidden" name="daily_route_id" value={dailyRoute.id}/><button className="icon-action remove" aria-label="从当天移除">×</button></form>
+            </div>
+          </div>)}
+        </div>
+      </> : <div className="daily-empty">选择日期后，可以把当前「{profileName}」路线复制为当天安排。之后调整当天路线，不会影响工作日、周末等模板。</div>}
     </section>
 
     <section className="catalog-section" id="scene-catalog">
