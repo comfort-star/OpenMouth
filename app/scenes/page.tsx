@@ -15,7 +15,8 @@ export default async function Scenes({ searchParams }: { searchParams: Promise<{
     .eq("is_active", true)
     .order("sort_order");
 
-  const params = await searchParams;\n  const scenes = (rows || []).map(({ id, label, domain, parent_id, sort_order }) => ({
+  const params = await searchParams;
+  const scenes = (rows || []).map(({ id, label, domain, parent_id, sort_order, owner_id }) => ({
     id, label, domain, parent_id, sort_order, owner_id
   }));
 
@@ -29,7 +30,8 @@ export default async function Scenes({ searchParams }: { searchParams: Promise<{
         <Link href="/">总览</Link><Link href="/capture">记录卡点</Link>
         <Link className="active" href="/scenes">场景库</Link><Link href="/review">场景回访</Link>
       </nav>
-      {params.message && <section className="panel"><div className="success">{params.message}</div></section>}\n      {error ? <section className="panel"><div className="error">场景库读取失败：{error.message}</div></section> :
+      {params.message && <section className="panel"><div className="success">{params.message}</div></section>}
+      {error ? <section className="panel"><div className="error">场景库读取失败：{error.message}</div></section> :
         scenes.length ? <SceneBrowser rows={scenes} /> :
         <section className="panel"><div className="empty">场景目录还没有初始化。请检查场景树种子数据。</div></section>}
     </main>
