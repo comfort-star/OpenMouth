@@ -158,10 +158,10 @@ export async function archiveScene(formData: FormData) {
   const { data: node } = await supabase.from("scene_nodes").select("id,parent_id,sort_order,owner_id")
     .eq("id", id).eq("is_active", true).maybeSingle();
   if (!node || (node.owner_id !== null && node.owner_id !== user.id)) back("场景不存在。");
-  const { data: existing } = await supabase.from("scene_node_layout").select("sort_order")
+  const { data: existing } = await supabase.from("scene_node_layout").select("parent_id,sort_order")
     .eq("user_id", user.id).eq("scene_node_id", id).maybeSingle();
   const { error } = await supabase.from("scene_node_layout").upsert({
-    user_id: user.id, scene_node_id: id, parent_id: node.parent_id,
+    user_id: user.id, scene_node_id: id, parent_id: existing?.parent_id ?? node.parent_id,
     sort_order: existing?.sort_order ?? node.sort_order, is_hidden: true, updated_at: new Date().toISOString()
   }, { onConflict: "user_id,scene_node_id" });
   if (error) back(`移除场景失败：${error.message}`);
@@ -212,7 +212,6 @@ export async function reorderRouteItem(formData: FormData) {
   if (index < 0) back("路线节点不存在或无权调整。");
   const other = list[index + (direction === "up" ? -1 : 1)];
   if (other) {
-    const now = new Date().toISOString();
     const first = await supabase.from("scene_profile_items").update({ sort_order: other.sort_order })
       .eq("id", id).eq("owner_id", user.id);
     if (first.error) back(`调整路线顺序失败：${first.error.message}`);
