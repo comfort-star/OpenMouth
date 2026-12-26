@@ -89,7 +89,9 @@ export async function createCard(formData: FormData) {
     meaning_snapshot: meaning,
     attempted_expression_snapshot: String(formData.get("attempted_expression") || "").trim() || null
   });
-  const returnTo = String(formData.get("return_to") || "");\n  if (returnTo.startsWith("/scenes/")) redirect(returnTo);\n  redirect("/scenes?message=表达已保存");
+  const returnTo = String(formData.get("return_to") || "");
+  if (returnTo.startsWith("/scenes/")) redirect(returnTo);
+  redirect("/scenes?message=表达已保存");
 }
 
 export async function submitReview(formData: FormData) {
