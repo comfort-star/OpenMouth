@@ -163,3 +163,6 @@ a{color:var(--green)}.shell{max-width:1120px;margin:0 auto;padding:28px 20px 60p
 .daily-route-stop-name{font-size:11px;font-weight:700;color:#33483a}
 .daily-route-editor{margin-top:12px;padding-top:14px;border-top:1px solid #e1e9e1}
 @media(max-width:700px){.daily-plan-section{padding:16px}.daily-create-form{width:100%}.daily-create-form input{flex:1;min-width:130px}.daily-create-form button{width:100%}.daily-route-banner{align-items:flex-start;flex-direction:column}}
+
+.daily-route-stop{background:transparent;color:inherit;padding:0;border:0;cursor:pointer}
+.daily-route-stop:disabled{opacity:1;cursor:default}
