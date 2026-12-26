@@ -37,13 +37,39 @@ export async function createCard(formData: FormData) {
   const meaning = String(formData.get("meaning") || "").trim();
   if (!meaning) redirect("/capture?error=请填写中文意思");
 
-  const scenePath = [
-    formData.get("domain"), formData.get("time"),
-    formData.get("place"), formData.get("activity")
-  ].map(x => String(x || "").trim()).filter(Boolean).join(" / ");
+  const selectedSceneId = String(formData.get("scene_node_id") || "").trim();
+  let sceneNodeId: string | null = null;
+  let scenePath = "";
+
+  if (selectedSceneId) {
+    const { data: sceneRows, error: sceneError } = await supabase
+      .from("scene_nodes")
+      .select("id,label,parent_id")
+      .or(`owner_id.is.null,owner_id.eq.${user.id}`)
+      .eq("is_active", true);
+    if (sceneError) redirect(`/capture?error=${encodeURIComponent(sceneError.message)}`);
+    const sceneMap = new Map((sceneRows || []).map((node) => [node.id, node]));
+    let current = sceneMap.get(selectedSceneId);
+    if (!current) redirect("/capture?error=所选场景不存在或不可用，请重新选择");
+    sceneNodeId = selectedSceneId;
+    const labels: string[] = [];
+    const visited = new Set<string>();
+    while (current && !visited.has(current.id)) {
+      visited.add(current.id);
+      labels.unshift(current.label);
+      current = current.parent_id ? sceneMap.get(current.parent_id) : undefined;
+    }
+    scenePath = labels.join(" / ");
+  } else {
+    scenePath = [
+      formData.get("domain"), formData.get("time"),
+      formData.get("place"), formData.get("activity")
+    ].map(x => String(x || "").trim()).filter(Boolean).join(" / ");
+  }
 
   const { data: card, error } = await supabase.from("cards").insert({
     owner_id: user.id,
+    scene_node_id: sceneNodeId,
     scene_path_snapshot: scenePath,
     meaning,
     main_expression: String(formData.get("main_expression") || "").trim() || null,
