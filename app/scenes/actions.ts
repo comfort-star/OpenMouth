@@ -140,11 +140,17 @@ export async function archiveScene(formData: FormData) {
   if (!user) redirect("/login");
   const id = String(formData.get("id") || "");
   const profileId = String(formData.get("profile_id") || "");
-  const { count } = await supabase.from("scene_nodes").select("id", { count: "exact", head: true })
-    .eq("parent_id", id).eq("is_active", true).or(`owner_id.is.null,owner_id.eq.${user.id}`);
-  if ((count ?? 0) > 0) back("这个目录下面还有子场景，请先移动或归档子场景。");
-  const { error } = await supabase.from("scene_nodes").update({ is_active: false }).eq("id", id).eq("owner_id", user.id);
-  if (error) back(`归档失败：${error.message}`);
+  const { data: node } = await supabase.from("scene_nodes").select("id,parent_id,sort_order,profile_id")
+    .eq("id", id).eq("profile_id", profileId).eq("is_active", true).maybeSingle();
+  if (!node) back("目录不存在。");
+  const { data: existing } = await supabase.from("scene_node_layout").select("sort_order")
+    .eq("user_id", user.id).eq("scene_node_id", id).maybeSingle();
+  const { error } = await supabase.from("scene_node_layout").upsert({
+    user_id: user.id, scene_node_id: id, parent_id: node.parent_id,
+    sort_order: existing?.sort_order ?? node.sort_order, is_hidden: true,
+    updated_at: new Date().toISOString()
+  }, { onConflict: "user_id,scene_node_id" });
+  if (error) back(`移除目录失败：${error.message}`);
   revalidatePath("/scenes"); revalidatePath("/capture");
-  redirect(`/scenes?profile=${profileId}&message=${encodeURIComponent("场景已从目录中归档。历史记录不会被删除。")}`);
+  redirect(`/scenes?profile=${profileId}&message=${encodeURIComponent("目录已从当前场景中移除，其他场景和历史记录不受影响。")}`);
 }
