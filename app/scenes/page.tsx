@@ -29,7 +29,9 @@ export default async function Scenes({ searchParams }: { searchParams: Promise<{
   while (changed) {
     changed = false;
     for (const row of rows || []) {
-      if (row.parent_id && hiddenIds.has(row.parent_id) && !hiddenIds.has(row.id)) { hiddenIds.add(row.id); changed = true; }
+      const layout = layoutMap.get(row.id);
+      const effectiveParentId = layout ? layout.parent_id : row.parent_id;
+      if (effectiveParentId && hiddenIds.has(effectiveParentId) && !hiddenIds.has(row.id)) { hiddenIds.add(row.id); changed = true; }
     }
   }
   const { data: aliases } = await supabase.from("scene_node_labels").select("scene_node_id,label").eq("user_id", user.id);
