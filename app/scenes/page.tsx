@@ -24,10 +24,10 @@ export default async function Scenes({ searchParams }: { searchParams: Promise<{
     <main className="shell">
       <header className="top">
         <div className="brand"><div className="logo">亲</div><div>完整场景库<span className="sub">SCENE LIBRARY</span></div></div>
-        <Link href="/">返回总览</Link>
+        <Link href="/capture">记录卡点 →</Link>
       </header>
       <nav className="tabs">
-        <Link href="/">总览</Link><Link href="/capture">记录卡点</Link>
+        <Link href="/capture">记录卡点</Link>
         <Link className="active" href="/scenes">场景库</Link><Link href="/review">场景回访</Link>
       </nav>
       {params.message && <section className="panel"><div className="success">{params.message}</div></section>}
