@@ -7,24 +7,25 @@
 - GitHub `main` branch connected to Cloudflare Workers Builds for automatic deployments
 
 ## Cloudflare deployment
-This repository is configured for Cloudflare Workers with:
-- `@opennextjs/cloudflare`
-- `open-next.config.ts`
-- `wrangler.jsonc` (Worker name: `openmouth`)
-- `npm run deploy` (builds with OpenNext and deploys with Wrangler)
+The repository now includes `.github/workflows/deploy.yml`. GitHub Actions builds the Next.js app with OpenNext and deploys the Worker with Wrangler on pushes to `main` (or when manually started from the Actions tab).
 
-In Cloudflare Dashboard:
-1. Open **Workers & Pages** → **Create application** → **Connect to Git**.
-2. Connect GitHub repository `comfort-star/OpenMouth`, production branch `main`.
-3. The Worker name must be `openmouth` to match `wrangler.jsonc`.
-4. Set the **Deploy command** to `npm run deploy`. Leave the separate Build command empty because the deploy script already runs the OpenNext build.
-5. Add these build variables under **Settings → Build → Build variables and secrets**:
-   - `NEXT_PUBLIC_SUPABASE_URL`
-   - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
-6. Add the same two values under **Settings → Variables and Secrets** for the Worker runtime if the server runtime needs them.
-7. Save and deploy. Cloudflare will build and publish the Worker on pushes to `main`.
+### One-time GitHub setup
+In GitHub, open **Settings → Secrets and variables → Actions** for `comfort-star/OpenMouth` and add:
 
-Use the Supabase Project URL and the `sb_publishable_` key. Never add a Supabase `service_role` or secret key to GitHub, client code, or build variables.
+**Repository variables** (Variables tab):
+- `NEXT_PUBLIC_SUPABASE_URL` — `https://ccqidunwgsdpewjhlril.supabase.co`
+- `NEXT_PUBLIC_SUPABASE_ANON_KEY` — the Supabase `sb_publishable_` key from the project's API settings
+
+**Repository secrets** (Secrets tab):
+- `CLOUDFLARE_API_TOKEN` — a Cloudflare API token with the minimum required permissions to deploy Workers (Workers Scripts: Edit; account-level Workers permissions as required by Wrangler)
+- `CLOUDFLARE_ACCOUNT_ID` — the Cloudflare account ID that owns the `openmouth` Worker
+
+Do not paste either Cloudflare secret into chat or commit it to the repository. Never use a Supabase `service_role` or secret key; only the publishable key belongs in the public build variable.
+
+### Avoiding duplicate deployments
+The existing Cloudflare Git integration may still build and deploy this repository independently. After the first successful GitHub Actions deployment is confirmed, turn off automatic Git builds/deployments for this Worker in Cloudflare Dashboard, leaving the Worker and its runtime variables/secrets intact. Do not delete the Worker or its bindings.
+
+The workflow installs dependencies with `npm install` because this repository currently has no `package-lock.json`. Committing a lockfile and pinning the OpenNext/Wrangler versions is a follow-up reliability improvement.
 
 ## Local development (optional)
 Local Node.js is not required for Cloudflare's cloud build. If you later want to run the app locally:
