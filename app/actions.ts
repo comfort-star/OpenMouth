@@ -76,7 +76,7 @@ export async function submitReview(formData: FormData) {
   if (!["success", "struggled", "skipped"].includes(outcome)) redirect("/review");
 
   const { data: card, error } = await supabase.from("cards")
-    .select("id,interval_days,repetition_count,main_expression,scene_path_snapshot")
+    .select("id,interval_days,repetition_count,lapse_count,main_expression,scene_path_snapshot")
     .eq("id", cardId).eq("owner_id", user.id).single();
   if (error || !card) redirect("/review?error=找不到这张卡片");
 
@@ -100,7 +100,7 @@ export async function submitReview(formData: FormData) {
   await supabase.from("cards").update({
     interval_days: after,
     repetition_count: outcome === "success" ? card.repetition_count + 1 : outcome === "struggled" ? 0 : card.repetition_count,
-    lapse_count: outcome === "struggled" ? undefined : undefined,
+    lapse_count: outcome === "struggled" ? card.lapse_count + 1 : card.lapse_count,
     due_at: dueAt,
     last_reviewed_at: new Date().toISOString()
   }).eq("id", card.id).eq("owner_id", user.id);
