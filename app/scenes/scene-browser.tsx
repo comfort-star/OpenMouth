@@ -58,7 +58,7 @@ function SceneBranch({ node, expanded, toggle, selected, onSelect, rows, profile
           <button type="button" className="text-button" onClick={() => setAdding(!adding)}>＋ 子场景</button>
           <button type="button" className="text-button" onClick={() => setEditing(!editing)}>改名</button>
           <button type="button" className="text-button" onClick={() => setMoving(!moving)}>移动</button>
-          {<form action={archiveScene}><input type="hidden" name="id" value={node.id}/><input type="hidden" name="profile_id" value={profileId}/><button className="text-button danger-text" type="submit">移除</button></form>}
+          <form action={archiveScene}><input type="hidden" name="id" value={node.id}/><input type="hidden" name="profile_id" value={profileId}/><button className="text-button danger-text" type="submit">移除</button></form>
         </div>
       </div>
       {adding && <form action={createScene} className="inline-scene-form">
@@ -162,14 +162,14 @@ export default function SceneBrowser({ rows, profiles, profileId, profileName }:
         </section>)}
       </div>
       {!rows.length && <p className="muted small">这个场景类型还没有目录。可以先新增一级目录，再添加时间轴关键节点和具体活动。</p>}
-      <div className="inline-scene-form">
-        <form action={createScene} className="inline-scene-form">
-          <input type="hidden" name="profile_id" value={profileId}/>
-          <select name="domain" defaultValue="家庭"><option value="家庭">家庭生活</option><option value="户外">户外生活</option></select>
-          <input name="label" required maxLength={60} placeholder="新增一级目录 / 时间轴关键节点"/>
-          <button type="submit">新增时间轴节点</button>
-        </form>
-      </div>
+      <form action={createScene} className="inline-scene-form">
+        <input type="hidden" name="profile_id" value={profileId}/>
+        <select name="parent_id" defaultValue={roots[0]?.id || ""} required>
+          {roots.map(root => <option key={root.id} value={root.id}>添加到：{root.display_label || root.label}</option>)}
+        </select>
+        <input name="label" required maxLength={60} placeholder="新增时间轴关键节点，例如：通勤、午餐、返程"/>
+        <button type="submit">新增时间轴节点</button>
+      </form>
     </section>
     {profileName === "日常生活" && <section className="panel">
       <div className="split"><div><h3>今天的户外安排</h3><p className="muted small">勾选今天实际会去的地方或活动；这里不改变场景库模板。</p></div><span className="small muted">{selectedNodes.length} 项已选择</span></div>
