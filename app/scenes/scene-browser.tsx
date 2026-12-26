@@ -51,7 +51,7 @@ function SceneBranch({ node, expanded, toggle, selected, onSelect, rows, profile
           {!isLeaf ? <button type="button" className="tree-toggle" onClick={() => toggle(node.id)} aria-expanded={isOpen}>{isOpen ? "−" : "+"}</button> : <span className="tree-spacer"/>}
           <span className={isLeaf ? "scene-leaf" : "scene-branch-label"}>{label}</span>
           {node.domain === "户外" && isLeaf && <label className="today-pick"><input type="checkbox" checked={selected.has(node.id)} onChange={() => onSelect(node.id)}/> 加入今天</label>}
-          {isLeaf && <Link className="scene-use-link" href={`/capture?scene=${node.id}`}>用这个场景记录 →</Link>}
+          {isLeaf && <Link className="scene-use-link" href={`/scenes/${node.id}`}>查看英语表达 →</Link>}
         </div>
         <div className="row scene-actions">
           <OrderControls id={node.id} profileId={profileId}/>
