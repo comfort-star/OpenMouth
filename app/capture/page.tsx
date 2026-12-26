@@ -43,7 +43,8 @@ export default async function Capture({ searchParams }: { searchParams: Promise<
         <h2>把刚才想说却没说出的那句话留下来</h2>
         <p className="muted small">先记下真实场景和中文意思。英文可以稍后补充，确认后才成为主表达。</p>
         {params.error && <div className="error">{params.error}</div>}
-        <form action={createCard}>\n          <input type="hidden" name="return_to" value={params.return_to || ""}/>
+        <form action={createCard}>
+          <input type="hidden" name="return_to" value={params.return_to || ""}/>
           <div className="field">
             <label>从完整场景库选择（推荐）</label>
             <select name="scene_node_id" defaultValue={selectedScene?.id || ""}>
