@@ -132,14 +132,15 @@ export async function moveScene(formData: FormData) {
   const target = targetParentId ? nodes?.find(n => n.id === targetParentId) : null;
   if (!current || (current.owner_id !== null && current.owner_id !== user.id) ||
       (targetParentId && (!target || (target.owner_id !== null && target.owner_id !== user.id)))) back("移动目标无效。");
+  const { data: layouts } = await supabase.from("scene_node_layout").select("scene_node_id,parent_id,sort_order")
+    .eq("user_id", user.id);
   let cursor = targetParentId;
   while (cursor) {
     if (cursor === id) back("不能把目录移动到自己的下级目录中。");
-    cursor = nodes?.find(n => n.id === cursor)?.parent_id || null;
+    const layout = layouts?.find(l => l.scene_node_id === cursor);
+    cursor = (layout ? layout.parent_id : nodes?.find(n => n.id === cursor)?.parent_id) || null;
   }
   if (target && target.domain !== current.domain) back("目前只支持在同一生活范围内移动目录。");
-  const { data: layouts } = await supabase.from("scene_node_layout").select("scene_node_id,parent_id,sort_order")
-    .eq("user_id", user.id);
   const siblings = (nodes || []).filter(n => {
     const layout = layouts?.find(l => l.scene_node_id === n.id);
     return (layout ? layout.parent_id : n.parent_id) === targetParentId && n.id !== id;
