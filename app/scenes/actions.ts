@@ -8,68 +8,71 @@ function back(message?: string): never {
   redirect(message ? `/scenes?message=${encodeURIComponent(message)}` : "/scenes");
 }
 
-export async function createProfile(formData: FormData) {
+async function getUserAndClient() {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/login");
+  return { supabase, user };
+}
+
+export async function createProfile(formData: FormData) {
+  const { supabase, user } = await getUserAndClient();
   const name = String(formData.get("name") || "").trim();
-  if (!name || name.length > 60) back("场景类型名称需为1至60个字。");
+  const copyFrom = String(formData.get("copy_from_profile_id") || "").trim();
+  if (!name || name.length > 60) back("路线名称需为1至60个字。");
   const { data: last } = await supabase.from("scene_profiles").select("sort_order")
     .eq("owner_id", user.id).order("sort_order", { ascending: false }).limit(1).maybeSingle();
-  const { data, error } = await supabase.from("scene_profiles")
+  const { data: profile, error } = await supabase.from("scene_profiles")
     .insert({ owner_id: user.id, name, sort_order: (last?.sort_order ?? 10) + 10 })
     .select("id").single();
-  if (error || !data) back(`创建场景类型失败：${error?.message || "未知错误"}`);
-  const { error: rootError } = await supabase.from("scene_nodes").insert({
-    owner_id: user.id, profile_id: data.id, parent_id: null, domain: "家庭", label: "场景",
-    sort_order: 10, is_active: true
-  });
-  if (rootError) back(`场景类型已创建，但初始化目录失败：${rootError.message}`);
+  if (error || !profile) back(`创建路线失败：${error?.message || "未知错误"}`);
+
+  if (copyFrom) {
+    const { data: sourceItems, error: readError } = await supabase.from("scene_profile_items")
+      .select("scene_node_id,time_label,sort_order").eq("profile_id", copyFrom).order("sort_order");
+    if (readError) back(`路线已创建，但读取待复制内容失败：${readError.message}`);
+    if (sourceItems?.length) {
+      const { error: copyError } = await supabase.from("scene_profile_items").insert(
+        sourceItems.map(item => ({ profile_id: profile.id, scene_node_id: item.scene_node_id,
+          owner_id: user.id, time_label: item.time_label, sort_order: item.sort_order }))
+      );
+      if (copyError) back(`路线已创建，但复制场景失败：${copyError.message}`);
+    }
+  }
   revalidatePath("/scenes");
-  redirect(`/scenes?profile=${data.id}&message=${encodeURIComponent("场景类型已创建，可以添加时间轴关键节点。")}`);
+  redirect(`/scenes?profile=${profile.id}&message=${encodeURIComponent(copyFrom ? "路线已复制，可以继续调整。" : "空白路线已创建，可以添加场景。")}`);
 }
 
 export async function createScene(formData: FormData) {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) redirect("/login");
+  const { supabase, user } = await getUserAndClient();
   const label = String(formData.get("label") || "").trim();
   const parentId = String(formData.get("parent_id") || "").trim() || null;
-  const profileId = String(formData.get("profile_id") || "").trim();
   const domainInput = String(formData.get("domain") || "家庭").trim();
-  if (!label || label.length > 60 || !profileId) back("请填写有效的目录名称。");
-  const { data: profile } = await supabase.from("scene_profiles").select("id,owner_id")
-    .eq("id", profileId).eq("is_active", true).maybeSingle();
-  if (!profile || (profile.owner_id !== null && profile.owner_id !== user.id)) back("场景类型不存在或无权编辑。");
-
+  if (!label || label.length > 60) back("请填写有效的场景名称。");
   let domain = domainInput;
   if (parentId) {
     const { data: parent } = await supabase.from("scene_nodes")
-      .select("id,domain,owner_id,is_active,profile_id").eq("id", parentId).eq("is_active", true).maybeSingle();
-    if (!parent || parent.profile_id !== profileId || (parent.owner_id !== null && parent.owner_id !== user.id)) back("上级目录不存在或不属于当前场景类型。");
+      .select("id,domain,owner_id,is_active").eq("id", parentId).eq("is_active", true).maybeSingle();
+    if (!parent || (parent.owner_id !== null && parent.owner_id !== user.id)) back("上级场景不存在或无权编辑。");
     domain = parent.domain;
   }
   let siblingsQuery = supabase.from("scene_nodes").select("sort_order")
-    .eq("profile_id", profileId).eq("domain", domain).eq("is_active", true)
-    .or(`owner_id.is.null,owner_id.eq.${user.id}`);
+    .eq("domain", domain).eq("is_active", true).or(`owner_id.is.null,owner_id.eq.${user.id}`);
   siblingsQuery = parentId ? siblingsQuery.eq("parent_id", parentId) : siblingsQuery.is("parent_id", null);
   const { data: siblings } = await siblingsQuery.order("sort_order", { ascending: false }).limit(1);
-  const sortOrder = (siblings?.[0]?.sort_order ?? 0) + 10;
   const { error } = await supabase.from("scene_nodes").insert({
-    owner_id: user.id, profile_id: profileId, parent_id: parentId, domain, label, sort_order: sortOrder, is_active: true
+    owner_id: user.id, profile_id: null, parent_id: parentId, domain, label,
+    sort_order: (siblings?.[0]?.sort_order ?? 0) + 10, is_active: true
   });
-  if (error) back(`新增失败：${error.message}`);
+  if (error) back(`新增场景失败：${error.message}`);
   revalidatePath("/scenes"); revalidatePath("/capture");
-  redirect(`/scenes?profile=${profileId}&message=${encodeURIComponent("场景目录已新增。")}`);
+  redirect("/scenes?message=" + encodeURIComponent("场景库已新增场景。"));
 }
 
 export async function renameScene(formData: FormData) {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) redirect("/login");
+  const { supabase, user } = await getUserAndClient();
   const id = String(formData.get("id") || "");
   const label = String(formData.get("label") || "").trim();
-  const profileId = String(formData.get("profile_id") || "");
   if (!id || !label || label.length > 60) back("请填写有效的场景名称。");
   const { error } = await supabase.from("scene_node_labels").upsert(
     { user_id: user.id, scene_node_id: id, label, updated_at: new Date().toISOString() },
@@ -77,100 +80,156 @@ export async function renameScene(formData: FormData) {
   );
   if (error) back(`修改失败：${error.message}`);
   revalidatePath("/scenes"); revalidatePath("/capture");
-  redirect(`/scenes?profile=${profileId}&message=${encodeURIComponent("场景名称已更新。")}`);
+  redirect("/scenes?message=" + encodeURIComponent("场景名称已更新。"));
 }
 
 export async function reorderScene(formData: FormData) {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) redirect("/login");
+  const { supabase, user } = await getUserAndClient();
+  const id = String(formData.get("id") || "");
+  const direction = String(formData.get("direction") || "");
+  const { data: node } = await supabase.from("scene_nodes")
+    .select("id,parent_id,domain,sort_order,owner_id").eq("id", id).eq("is_active", true).maybeSingle();
+  if (!node || (node.owner_id !== null && node.owner_id !== user.id)) back("场景不存在或无权调整。");
+  const [{ data: allNodes }, { data: layouts }] = await Promise.all([
+    supabase.from("scene_nodes").select("id,parent_id,domain,sort_order,owner_id")
+      .eq("is_active", true).or(`owner_id.is.null,owner_id.eq.${user.id}`),
+    supabase.from("scene_node_layout").select("scene_node_id,parent_id,sort_order,is_hidden").eq("user_id", user.id)
+  ]);
+  const layoutMap = new Map((layouts || []).map(x => [x.scene_node_id, x]));
+  const currentLayout = layoutMap.get(id);
+  const parentId = currentLayout ? currentLayout.parent_id : node.parent_id;
+  const siblings = (allNodes || []).filter(x => {
+    const l = layoutMap.get(x.id);
+    return !l?.is_hidden && (l ? l.parent_id : x.parent_id) === parentId && x.domain === node.domain;
+  }).map(x => ({ ...x, order: layoutMap.get(x.id)?.sort_order ?? x.sort_order }))
+    .sort((a,b) => a.order-b.order);
+  const index = siblings.findIndex(x => x.id === id);
+  const other = siblings[index + (direction === "up" ? -1 : 1)];
+  if (other) {
+    const now = new Date().toISOString();
+    const { error } = await supabase.from("scene_node_layout").upsert([
+      { user_id: user.id, scene_node_id: id, parent_id: parentId, sort_order: other.order, updated_at: now },
+      { user_id: user.id, scene_node_id: other.id, parent_id: parentId, sort_order: siblings[index].order, updated_at: now }
+    ], { onConflict: "user_id,scene_node_id" });
+    if (error) back(`调整顺序失败：${error.message}`);
+  }
+  revalidatePath("/scenes");
+  redirect("/scenes");
+}
+
+export async function moveScene(formData: FormData) {
+  const { supabase, user } = await getUserAndClient();
+  const id = String(formData.get("id") || "");
+  const targetParentId = String(formData.get("target_parent_id") || "") || null;
+  const [{ data: nodes }, { data: layouts }] = await Promise.all([
+    supabase.from("scene_nodes").select("id,parent_id,domain,sort_order,owner_id")
+      .eq("is_active", true).or(`owner_id.is.null,owner_id.eq.${user.id}`),
+    supabase.from("scene_node_layout").select("scene_node_id,parent_id,sort_order,is_hidden").eq("user_id", user.id)
+  ]);
+  const current = nodes?.find(n => n.id === id);
+  const target = targetParentId ? nodes?.find(n => n.id === targetParentId) : null;
+  if (!current || (current.owner_id !== null && current.owner_id !== user.id) ||
+      (targetParentId && (!target || (target.owner_id !== null && target.owner_id !== user.id)))) back("移动目标无效。");
+  const layoutMap = new Map((layouts || []).map(x => [x.scene_node_id, x]));
+  let cursor = targetParentId;
+  while (cursor) {
+    if (cursor === id) back("不能把场景移动到自己的下级场景中。");
+    const l = layoutMap.get(cursor);
+    cursor = (l ? l.parent_id : nodes?.find(n => n.id === cursor)?.parent_id) || null;
+  }
+  if (target && target.domain !== current.domain) back("目前只支持在同一生活范围内移动场景。");
+  const siblings = (nodes || []).filter(n => {
+    const l = layoutMap.get(n.id);
+    return !l?.is_hidden && (l ? l.parent_id : n.parent_id) === targetParentId && n.id !== id;
+  });
+  const maxOrder = Math.max(0, ...siblings.map(n => layoutMap.get(n.id)?.sort_order ?? n.sort_order));
+  const { error } = await supabase.from("scene_node_layout").upsert({
+    user_id: user.id, scene_node_id: id, parent_id: targetParentId, sort_order: maxOrder + 10,
+    updated_at: new Date().toISOString()
+  }, { onConflict: "user_id,scene_node_id" });
+  if (error) back(`移动失败：${error.message}`);
+  revalidatePath("/scenes");
+  redirect("/scenes?message=" + encodeURIComponent("场景位置已调整。"));
+}
+
+export async function archiveScene(formData: FormData) {
+  const { supabase, user } = await getUserAndClient();
+  const id = String(formData.get("id") || "");
+  const { data: node } = await supabase.from("scene_nodes").select("id,parent_id,sort_order,owner_id")
+    .eq("id", id).eq("is_active", true).maybeSingle();
+  if (!node || (node.owner_id !== null && node.owner_id !== user.id)) back("场景不存在。");
+  const { data: existing } = await supabase.from("scene_node_layout").select("sort_order")
+    .eq("user_id", user.id).eq("scene_node_id", id).maybeSingle();
+  const { error } = await supabase.from("scene_node_layout").upsert({
+    user_id: user.id, scene_node_id: id, parent_id: node.parent_id,
+    sort_order: existing?.sort_order ?? node.sort_order, is_hidden: true, updated_at: new Date().toISOString()
+  }, { onConflict: "user_id,scene_node_id" });
+  if (error) back(`移除场景失败：${error.message}`);
+  revalidatePath("/scenes"); revalidatePath("/capture");
+  redirect("/scenes?message=" + encodeURIComponent("场景已从你的场景库视图隐藏，英语卡片和其他用户的数据不受影响。"));
+}
+
+export async function addRouteItem(formData: FormData) {
+  const { supabase, user } = await getUserAndClient();
+  const profileId = String(formData.get("profile_id") || "");
+  const sceneNodeId = String(formData.get("scene_node_id") || "");
+  const timeLabel = String(formData.get("time_label") || "").trim();
+  const { data: profile } = await supabase.from("scene_profiles").select("id,owner_id").eq("id", profileId).maybeSingle();
+  if (!profile || profile.owner_id !== user.id) back("请先复制共享路线，再编辑自己的路线。");
+  const { data: scene } = await supabase.from("scene_nodes").select("id,owner_id,is_active").eq("id", sceneNodeId).eq("is_active", true).maybeSingle();
+  if (!scene || (scene.owner_id !== null && scene.owner_id !== user.id)) back("所选场景不存在。");
+  const { data: last } = await supabase.from("scene_profile_items").select("sort_order")
+    .eq("profile_id", profileId).order("sort_order", { ascending: false }).limit(1).maybeSingle();
+  const { error } = await supabase.from("scene_profile_items").insert({
+    profile_id: profileId, scene_node_id: sceneNodeId, owner_id: user.id,
+    time_label: timeLabel || null, sort_order: (last?.sort_order ?? 0) + 10
+  });
+  if (error) back(`添加场景失败：${error.message}`);
+  revalidatePath("/scenes");
+  redirect(`/scenes?profile=${profileId}&message=${encodeURIComponent("场景已加入路线。")}`);
+}
+
+export async function removeRouteItem(formData: FormData) {
+  const { supabase, user } = await getUserAndClient();
+  const id = String(formData.get("id") || "");
+  const profileId = String(formData.get("profile_id") || "");
+  const { error } = await supabase.from("scene_profile_items").delete().eq("id", id).eq("owner_id", user.id);
+  if (error) back(`移除路线场景失败：${error.message}`);
+  revalidatePath("/scenes");
+  redirect(`/scenes?profile=${profileId}`);
+}
+
+export async function reorderRouteItem(formData: FormData) {
+  const { supabase, user } = await getUserAndClient();
   const id = String(formData.get("id") || "");
   const direction = String(formData.get("direction") || "");
   const profileId = String(formData.get("profile_id") || "");
-  const { data: node } = await supabase.from("scene_nodes").select("id,parent_id,domain,sort_order,profile_id,owner_id")
-    .eq("id", id).eq("profile_id", profileId).eq("is_active", true).maybeSingle();
-  if (!node || (node.owner_id !== null && node.owner_id !== user.id)) back("目录不存在或无权调整。");
-  const { data: allNodes } = await supabase.from("scene_nodes").select("id,parent_id,domain,sort_order")
-    .eq("profile_id", profileId).eq("is_active", true)
-    .or(`owner_id.is.null,owner_id.eq.${user.id}`);
-  const { data: layouts } = await supabase.from("scene_node_layout").select("scene_node_id,parent_id,sort_order,is_hidden")
-    .eq("user_id", user.id);
-  const ownLayout = layouts?.find(l => l.scene_node_id === id);
-  const effectiveParent = ownLayout ? ownLayout.parent_id : node.parent_id;
-  const effective = (allNodes || []).filter(x => {
-    const layout = layouts?.find(l => l.scene_node_id === x.id);
-    return !(layout?.is_hidden) && (layout ? layout.parent_id : x.parent_id) === effectiveParent && x.domain === node.domain;
-  }).map(x => {
-    const layout = layouts?.find(l => l.scene_node_id === x.id);
-    return {...x, order: layout?.sort_order ?? x.sort_order};
-  }).sort((x,y) => x.order-y.order);
-  const index = effective.findIndex(x => x.id === id);
-  const other = effective[index + (direction === "up" ? -1 : 1)];
+  const { data: items } = await supabase.from("scene_profile_items").select("id,sort_order")
+    .eq("profile_id", profileId).order("sort_order");
+  const list = items || [];
+  const index = list.findIndex(x => x.id === id);
+  const other = list[index + (direction === "up" ? -1 : 1)];
+  if (index < 0) back("路线节点不存在。");
   if (other) {
-    const currentOrder = effective[index].order;
-    const otherOrder = other.order;
-    const writes = await supabase.from("scene_node_layout").upsert([
-      { user_id: user.id, scene_node_id: id, parent_id: node.parent_id, sort_order: otherOrder, updated_at: new Date().toISOString() },
-      { user_id: user.id, scene_node_id: other.id, parent_id: node.parent_id, sort_order: currentOrder, updated_at: new Date().toISOString() }
-    ], { onConflict: "user_id,scene_node_id" });
-    if (writes.error) back(`调整顺序失败：${writes.error.message}`);
+    const now = new Date().toISOString();
+    const { error } = await supabase.from("scene_profile_items").upsert([
+      { id, profile_id: profileId, owner_id: user.id, scene_node_id: (await supabase.from("scene_profile_items").select("scene_node_id").eq("id", id).single()).data?.scene_node_id, sort_order: other.sort_order },
+      { id: other.id, profile_id: profileId, owner_id: user.id, scene_node_id: (await supabase.from("scene_profile_items").select("scene_node_id").eq("id", other.id).single()).data?.scene_node_id, sort_order: list[index].sort_order }
+    ], { onConflict: "id" });
+    if (error) back(`调整路线顺序失败：${error.message}`);
   }
   revalidatePath("/scenes");
   redirect(`/scenes?profile=${profileId}`);
 }
 
-export async function moveScene(formData: FormData) {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) redirect("/login");
+export async function updateRouteTime(formData: FormData) {
+  const { supabase, user } = await getUserAndClient();
   const id = String(formData.get("id") || "");
-  const targetParentId = String(formData.get("target_parent_id") || "") || null;
   const profileId = String(formData.get("profile_id") || "");
-  const { data: nodes } = await supabase.from("scene_nodes").select("id,parent_id,domain,sort_order,profile_id,owner_id")
-    .eq("profile_id", profileId).eq("is_active", true).or(`owner_id.is.null,owner_id.eq.${user.id}`);
-  const current = nodes?.find(n => n.id === id);
-  const target = targetParentId ? nodes?.find(n => n.id === targetParentId) : null;
-  if (!current || (current.owner_id !== null && current.owner_id !== user.id) ||
-      (targetParentId && (!target || (target.owner_id !== null && target.owner_id !== user.id)))) back("移动目标无效。");
-  const { data: layouts } = await supabase.from("scene_node_layout").select("scene_node_id,parent_id,sort_order")
-    .eq("user_id", user.id);
-  let cursor = targetParentId;
-  while (cursor) {
-    if (cursor === id) back("不能把目录移动到自己的下级目录中。");
-    const layout = layouts?.find(l => l.scene_node_id === cursor);
-    cursor = (layout ? layout.parent_id : nodes?.find(n => n.id === cursor)?.parent_id) || null;
-  }
-  if (target && target.domain !== current.domain) back("目前只支持在同一生活范围内移动目录。");
-  const siblings = (nodes || []).filter(n => {
-    const layout = layouts?.find(l => l.scene_node_id === n.id);
-    return !(layout?.is_hidden) && (layout ? layout.parent_id : n.parent_id) === targetParentId && n.id !== id;
-  });
-  const maxOrder = Math.max(0, ...siblings.map(n => layouts?.find(l => l.scene_node_id === n.id)?.sort_order ?? n.sort_order));
-  const { error } = await supabase.from("scene_node_layout").upsert({
-    user_id: user.id, scene_node_id: id, parent_id: targetParentId, sort_order: maxOrder + 10, updated_at: new Date().toISOString()
-  }, { onConflict: "user_id,scene_node_id" });
-  if (error) back(`移动失败：${error.message}`);
+  const timeLabel = String(formData.get("time_label") || "").trim();
+  const { error } = await supabase.from("scene_profile_items").update({ time_label: timeLabel || null })
+    .eq("id", id).eq("owner_id", user.id);
+  if (error) back(`更新时间失败：${error.message}`);
   revalidatePath("/scenes");
-  redirect(`/scenes?profile=${profileId}&message=${encodeURIComponent("目录位置已调整。")}`);
-}
-
-export async function archiveScene(formData: FormData) {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) redirect("/login");
-  const id = String(formData.get("id") || "");
-  const profileId = String(formData.get("profile_id") || "");
-  const { data: node } = await supabase.from("scene_nodes").select("id,parent_id,sort_order,profile_id")
-    .eq("id", id).eq("profile_id", profileId).eq("is_active", true).maybeSingle();
-  if (!node) back("目录不存在。");
-  const { data: existing } = await supabase.from("scene_node_layout").select("sort_order")
-    .eq("user_id", user.id).eq("scene_node_id", id).maybeSingle();
-  const { error } = await supabase.from("scene_node_layout").upsert({
-    user_id: user.id, scene_node_id: id, parent_id: node.parent_id,
-    sort_order: existing?.sort_order ?? node.sort_order, is_hidden: true,
-    updated_at: new Date().toISOString()
-  }, { onConflict: "user_id,scene_node_id" });
-  if (error) back(`移除目录失败：${error.message}`);
-  revalidatePath("/scenes"); revalidatePath("/capture");
-  redirect(`/scenes?profile=${profileId}&message=${encodeURIComponent("目录已从当前场景中移除，其他场景和历史记录不受影响。")}`);
+  redirect(`/scenes?profile=${profileId}`);
 }
