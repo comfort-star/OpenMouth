@@ -20,8 +20,13 @@ export async function createProfile(formData: FormData) {
     .insert({ owner_id: user.id, name, sort_order: (last?.sort_order ?? 10) + 10 })
     .select("id").single();
   if (error || !data) back(`创建场景类型失败：${error?.message || "未知错误"}`);
+  const { error: rootError } = await supabase.from("scene_nodes").insert({
+    owner_id: user.id, profile_id: data.id, parent_id: null, domain: "家庭", label: "场景",
+    sort_order: 10, is_active: true
+  });
+  if (rootError) back(`场景类型已创建，但初始化目录失败：${rootError.message}`);
   revalidatePath("/scenes");
-  redirect(`/scenes?profile=${data.id}&message=${encodeURIComponent("场景类型已创建，可以开始添加时间轴目录。")}`);
+  redirect(`/scenes?profile=${data.id}&message=${encodeURIComponent("场景类型已创建，可以添加时间轴关键节点。")}`);
 }
 
 export async function createScene(formData: FormData) {
@@ -44,9 +49,11 @@ export async function createScene(formData: FormData) {
     if (!parent || parent.profile_id !== profileId || (parent.owner_id !== null && parent.owner_id !== user.id)) back("上级目录不存在或不属于当前场景类型。");
     domain = parent.domain;
   }
-  const { data: siblings } = await supabase.from("scene_nodes").select("sort_order")
-    .eq("profile_id", profileId).eq("domain", domain).eq("parent_id", parentId).eq("is_active", true)
-    .or(`owner_id.is.null,owner_id.eq.${user.id}`).order("sort_order", { ascending: false }).limit(1);
+  let siblingsQuery = supabase.from("scene_nodes").select("sort_order")
+    .eq("profile_id", profileId).eq("domain", domain).eq("is_active", true)
+    .or(`owner_id.is.null,owner_id.eq.${user.id}`);
+  siblingsQuery = parentId ? siblingsQuery.eq("parent_id", parentId) : siblingsQuery.is("parent_id", null);
+  const { data: siblings } = await siblingsQuery.order("sort_order", { ascending: false }).limit(1);
   const sortOrder = (siblings?.[0]?.sort_order ?? 0) + 10;
   const { error } = await supabase.from("scene_nodes").insert({
     owner_id: user.id, profile_id: profileId, parent_id: parentId, domain, label, sort_order: sortOrder, is_active: true
@@ -83,9 +90,11 @@ export async function reorderScene(formData: FormData) {
   const { data: node } = await supabase.from("scene_nodes").select("id,parent_id,domain,sort_order,profile_id,owner_id")
     .eq("id", id).eq("profile_id", profileId).eq("is_active", true).maybeSingle();
   if (!node || (node.owner_id !== null && node.owner_id !== user.id)) back("目录不存在或无权调整。");
-  const { data: siblings } = await supabase.from("scene_nodes").select("id,sort_order")
-    .eq("profile_id", profileId).eq("parent_id", node.parent_id).eq("domain", node.domain).eq("is_active", true)
-    .or(`owner_id.is.null,owner_id.eq.${user.id}`).order("sort_order");
+  let siblingsQuery = supabase.from("scene_nodes").select("id,sort_order")
+    .eq("profile_id", profileId).eq("domain", node.domain).eq("is_active", true)
+    .or(`owner_id.is.null,owner_id.eq.${user.id}`);
+  siblingsQuery = node.parent_id ? siblingsQuery.eq("parent_id", node.parent_id) : siblingsQuery.is("parent_id", null);
+  const { data: siblings } = await siblingsQuery.order("sort_order");
   const { data: layouts } = await supabase.from("scene_node_layout").select("scene_node_id,sort_order")
     .eq("user_id", user.id);
   const effective = (siblings || []).map(x => ({...x, order: layouts?.find(l => l.scene_node_id === x.id)?.sort_order ?? x.sort_order}))
